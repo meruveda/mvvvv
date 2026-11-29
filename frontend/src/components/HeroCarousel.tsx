@@ -165,6 +165,13 @@ export default function HeroCarousel({ initialBanners }: HeroCarouselProps) {
                 decoding="async"
                 fetchPriority={isActive ? "high" : "auto"}
                 className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied) return;
+                  img.dataset.fallbackApplied = "1";
+                  img.removeAttribute("srcset");
+                  img.src = "/images/hero_ayurveda.png";
+                }}
               />
             </div>
 

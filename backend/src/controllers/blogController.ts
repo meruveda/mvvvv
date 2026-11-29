@@ -128,14 +128,12 @@ export const updateBlog = async (req: Request, res: Response, next: NextFunction
       updates.publishedAt = new Date().toISOString();
     }
 
-    // Handle image cleanup
+    let oldFeaturedImage: string | null = null;
     if (updates.featuredImage !== undefined) {
       try {
         const existingBlog = await blogsRepo.getFeaturedImage(id as string);
         if (existingBlog && existingBlog.featured_image && existingBlog.featured_image !== updates.featuredImage) {
-          storageService.deleteImagesByUrls([existingBlog.featured_image as string]).catch((err: any) => {
-            console.error('Failed to cleanup old blog image:', err);
-          });
+          oldFeaturedImage = existingBlog.featured_image as string;
         }
       } catch (e) {
         console.error('Error fetching blog for image cleanup:', e);
@@ -146,6 +144,12 @@ export const updateBlog = async (req: Request, res: Response, next: NextFunction
 
     const data = await blogsRepo.updateBlog(id as string, blogData);
     if (!data) throw new Error('Blog not found');
+
+    if (oldFeaturedImage) {
+      storageService.deleteImagesByUrls([oldFeaturedImage]).catch((err: any) => {
+        console.error('Failed to cleanup old blog image:', err);
+      });
+    }
     res.json({ data: mapBlogResponse(data) });
   } catch (error) {
     next(error);
@@ -156,19 +160,23 @@ export const deleteBlog = async (req: Request, res: Response, next: NextFunction
   try {
     const { id } = req.params;
 
-    // Handle image cleanup
+    let oldFeaturedImage: string | null = null;
     try {
       const existingBlog = await blogsRepo.getFeaturedImage(id as string);
       if (existingBlog && existingBlog.featured_image) {
-        storageService.deleteImagesByUrls([existingBlog.featured_image as string]).catch((err: any) => {
-          console.error('Failed to cleanup blog image on delete:', err);
-        });
+        oldFeaturedImage = existingBlog.featured_image as string;
       }
     } catch (e) {
       console.error('Error fetching blog for image cleanup before delete:', e);
     }
 
     await blogsRepo.deleteBlog(id as string);
+
+    if (oldFeaturedImage) {
+      storageService.deleteImagesByUrls([oldFeaturedImage]).catch((err: any) => {
+        console.error('Failed to cleanup blog image on delete:', err);
+      });
+    }
     res.status(204).send();
   } catch (error) {
     next(error);

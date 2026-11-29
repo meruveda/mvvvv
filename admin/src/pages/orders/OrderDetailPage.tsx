@@ -337,10 +337,10 @@ export const OrderDetailPage: React.FC = () => {
                       <td className="py-4">
                         <div className="flex items-center gap-3">
                           <img
-                            src={item.thumbnail || item.image_url || "/images/placeholder-product.png"}
+                            src={item.thumbnail || item.image_url || `${import.meta.env.BASE_URL}images/placeholder-product.png`}
                             alt={item.productName}
                             className="h-10 w-10 rounded-lg object-cover border"
-                            onError={(e) => { e.currentTarget.src = "/images/placeholder-product.png" }}
+                            onError={(e) => { e.currentTarget.src = `${import.meta.env.BASE_URL}images/placeholder-product.png` }}
                           />
                           <span className="font-semibold">{item.productName}</span>
                         </div>

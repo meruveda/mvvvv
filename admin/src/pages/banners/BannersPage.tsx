@@ -103,7 +103,7 @@ const ImageUploadZone: React.FC<ImageUploadZoneProps> = ({ value, onChange, isUp
               <UploadCloud className="h-7 w-7 text-slate-500" />
               <div className="text-center space-y-1">
                 <p className="text-xs font-semibold text-slate-300">Drag & drop or click to upload</p>
-                <p className="text-[10px] text-slate-500">PNG, JPG, WebP — max 8 MB</p>
+                <p className="text-[10px] text-slate-500">PNG, JPG, WebP — max 4 MB</p>
                 <p className="text-[10px] font-bold text-amber-400 bg-amber-950/30 px-2 py-0.5 rounded-md inline-block mt-1">
                   📐 Recommended: 1920 × 840 px (16:7 ratio)
                 </p>
@@ -172,6 +172,7 @@ const LivePreview: React.FC<PreviewProps> = ({ imageUrl, heading, subheading, ct
       <div className="absolute inset-0">
         {imageUrl ? (
           <img
+            key={imageUrl}
             src={imageUrl}
             alt="Preview"
             className="w-full h-full object-cover"

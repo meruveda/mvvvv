@@ -3,7 +3,7 @@ import { Modal } from './Modal'
 import { mediaService } from '../../services/mediaService'
 import { MediaFile } from '../../types'
 import { formatFileSize } from '@meruveda/shared'
-import { Search, Loader2 } from 'lucide-react'
+import { Search, Loader2, FileImage } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 interface MediaLibrarySelectModalProps {
@@ -22,6 +22,7 @@ export const MediaLibrarySelectModal: React.FC<MediaLibrarySelectModalProps> = (
   const [files, setFiles] = useState<MediaFile[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     if (isOpen) {
@@ -34,6 +35,7 @@ export const MediaLibrarySelectModal: React.FC<MediaLibrarySelectModalProps> = (
     try {
       const data = await mediaService.getFiles()
       setFiles(data)
+      setFailedIds({})
     } catch (err) {
       toast.error('Failed to load media library')
     } finally {
@@ -83,11 +85,16 @@ export const MediaLibrarySelectModal: React.FC<MediaLibrarySelectModalProps> = (
                 className="group relative border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden cursor-pointer hover:border-primary-500 hover:ring-2 hover:ring-primary-500/20 bg-slate-50 dark:bg-slate-800 transition-all flex flex-col justify-between"
               >
                 <div className="aspect-square w-full bg-slate-100 dark:bg-slate-900 flex items-center justify-center p-2 overflow-hidden relative">
-                  <img
-                    src={file.url}
-                    alt={file.name || (file as any).filename || 'Media Image'}
-                    className="max-h-full max-w-full object-contain"
-                  />
+                  {file.url && !failedIds[file.id] ? (
+                    <img
+                      src={file.url}
+                      alt={file.name || (file as any).filename || 'Media Image'}
+                      className="max-h-full max-w-full object-contain"
+                      onError={() => setFailedIds((prev) => ({ ...prev, [file.id]: true }))}
+                    />
+                  ) : (
+                    <FileImage className="h-8 w-8 text-slate-400 opacity-50" />
+                  )}
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <span className="bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-lg">
                       Select

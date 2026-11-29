@@ -2,10 +2,12 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import multer from 'multer';
 import { uploadMedia, getMedia, deleteMedia } from '../controllers/mediaController';
 import { requireAuth, requireAdmin } from '../middleware/auth';
+import { MAX_FILE_SIZE } from '../services/storageService';
 
-// Use memory storage for the buffer upload to R2
+// Use memory storage for the buffer upload to R2, capped at MAX_FILE_SIZE so
+// oversized payloads fail fast with 413 instead of buffering in memory.
 const storage = multer.memoryStorage();
-const upload = multer({ storage });
+const upload = multer({ storage, limits: { fileSize: MAX_FILE_SIZE } });
 const router = Router();
 
 router.use(requireAuth as any, requireAdmin as any);

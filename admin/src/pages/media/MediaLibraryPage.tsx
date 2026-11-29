@@ -10,8 +10,7 @@ import { apiErrorMessage } from '../../utils/errorMessage'
 export const MediaLibraryPage: React.FC = () => {
   const [files, setFiles] = useState<MediaFile[]>([])
   const [isLoading, setIsLoading] = useState(true)
-
-
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({})
 
   // Preview Modal
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
@@ -25,6 +24,7 @@ export const MediaLibraryPage: React.FC = () => {
         undefined
       )
       setFiles(data)
+      setFailedIds({})
     } catch (err) {
       toast.error('Failed to load media library')
     } finally {
@@ -37,16 +37,29 @@ export const MediaLibraryPage: React.FC = () => {
   }, [])
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files
-    if (!list || list.length === 0) return
+    const selected = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (selected.length === 0) return
 
     setIsLoading(true)
+    let uploadedCount = 0
     try {
-      await mediaService.uploadFile(list[0], 'general-media')
-      toast.success('File uploaded successfully!')
-      fetchFiles()
-    } catch (err) {
-      toast.error(apiErrorMessage(err, 'Upload failed'))
+      for (const file of selected) {
+        try {
+          await mediaService.uploadFile(file, 'general-media')
+          uploadedCount++
+        } catch (err) {
+          toast.error(`${file.name}: ${apiErrorMessage(err, 'Upload failed')}`)
+        }
+      }
+      if (uploadedCount > 0) {
+        toast.success(
+          uploadedCount === 1
+            ? 'File uploaded successfully!'
+            : `${uploadedCount} files uploaded successfully!`,
+        )
+      }
+      await fetchFiles()
     } finally {
       setIsLoading(false)
     }
@@ -91,7 +104,7 @@ export const MediaLibraryPage: React.FC = () => {
         {/* Upload Button */}
         <label className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl cursor-pointer shadow-glow">
           <Upload className="h-4 w-4" /> Upload Image
-          <input type="file" onChange={handleFileUpload} className="hidden" accept="image/*" />
+          <input type="file" multiple onChange={handleFileUpload} className="hidden" accept="image/*" />
         </label>
       </div>
 
@@ -133,8 +146,20 @@ export const MediaLibraryPage: React.FC = () => {
               {files.map((file) => (
                 <div key={file.id} className="card overflow-hidden group flex flex-col justify-between relative border border-slate-100 dark:border-slate-800">
                   {/* Image wrapper */}
-                  <div className="aspect-square bg-slate-50 relative flex items-center justify-center overflow-hidden border-b">
-                    <img src={file.url} alt={file.name || (file as any).filename || 'Media'} className="h-full w-full object-cover" />
+                  <div className="aspect-square bg-slate-50 dark:bg-slate-900 relative flex items-center justify-center overflow-hidden border-b border-slate-100 dark:border-slate-800">
+                    {file.url && !failedIds[file.id] ? (
+                      <img
+                        src={file.url}
+                        alt={file.name || (file as any).filename || 'Media'}
+                        className="h-full w-full object-cover"
+                        onError={() => setFailedIds((prev) => ({ ...prev, [file.id]: true }))}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1 text-slate-400 p-4 text-center">
+                        <FileImage className="h-8 w-8 opacity-50" />
+                        <span className="text-[10px]">Image unavailable</span>
+                      </div>
+                    )}
                     {/* Hover actions panel overlay */}
                     <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 transition-opacity">
                       <button
@@ -182,7 +207,7 @@ export const MediaLibraryPage: React.FC = () => {
       <Modal isOpen={isPreviewOpen} onClose={() => setIsPreviewOpen(false)} title={previewFile?.name || (previewFile as any)?.filename || ''}>
         {previewFile && (
           <div className="space-y-4">
-            <div className="aspect-video bg-slate-50 border rounded-2xl overflow-hidden flex items-center justify-center">
+            <div className="aspect-video bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex items-center justify-center">
               <img src={previewFile.url} alt={previewFile.name || (previewFile as any).filename || 'Media'} className="max-h-full object-contain" />
             </div>
 

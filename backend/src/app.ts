@@ -17,7 +17,18 @@ const allowedOriginSet = new Set(config.allowedOrigins);
 app.set('trust proxy', config.trustProxyHops);
 
 // Middleware
-app.use(helmet());
+// Allow HTTPS images (R2 public URLs, external product/avatar URLs), data:
+// (FileReader previews), and blob: (URL.createObjectURL previews) so the
+// backend-served /admin SPA can render all uploaded and preview media.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+      'connect-src': ["'self'", 'https:', ...(config.nodeEnv === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'])],
+      ...(config.nodeEnv === 'production' ? {} : { 'upgrade-insecure-requests': null }),
+    },
+  },
+}));
 app.use(cors({
   // Explicit allowlist — never '*'. Denials send no CORS headers at all
   // (callback(null,false)); they are not server errors.

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 
 import { storageService, MAX_FILE_SIZE } from './storageService';
 import { __setR2ClientForTests } from './r2';
+import { __setDbDriverForTests } from '../database/db';
 
 // The public URL is derived from this.
 process.env.R2_PUBLIC_BASE_URL = 'https://pub-unittest.r2.dev';
@@ -149,4 +150,76 @@ test('an empty file is a clear 400', async (t) => {
       return true;
     },
   );
+});
+
+test('missing R2_PUBLIC_BASE_URL fails with 503 instead of saving an empty URL', async (t) => {
+  const prev = process.env.R2_PUBLIC_BASE_URL;
+  process.env.R2_PUBLIC_BASE_URL = '';
+  const written = mockR2();
+  t.after(() => {
+    process.env.R2_PUBLIC_BASE_URL = prev;
+    __setR2ClientForTests(null);
+  });
+
+  await assert.rejects(
+    () => storageService.uploadImage(file(), 'general-media'),
+    (err: any) => {
+      assert.equal(err.status, 503);
+      assert.match(err.message, /R2_PUBLIC_BASE_URL/);
+      return true;
+    },
+  );
+  assert.equal(written.length, 0);
+});
+
+test('deleteImagesByUrls skips URLs still referenced by another record', async (t) => {
+  const deletedKeys: string[] = [];
+  const deletedMediaIds: string[] = [];
+  const sharedUrl = 'https://pub-unittest.r2.dev/general-media/shared.webp';
+  const orphanUrl = 'https://pub-unittest.r2.dev/general-media/orphan.webp';
+
+  __setR2ClientForTests({
+    send: async (command: any) => {
+      if (command?.constructor?.name === 'DeleteObjectsCommand') {
+        for (const obj of command.input.Delete.Objects) {
+          deletedKeys.push(obj.Key);
+        }
+      }
+      return {};
+    },
+  } as any);
+
+  __setDbDriverForTests({
+    query: async (sql: string) => {
+      if (/from information_schema\.columns/i.test(sql)) {
+        return [{ '?column?': 1 }];
+      }
+      if (/from products/i.test(sql)) {
+        return [{ url: sharedUrl }];
+      }
+      if (/from banners/i.test(sql) || /from blogs/i.test(sql) || /from categories/i.test(sql)) {
+        return [];
+      }
+      if (/select id, storage_path, bucket, public_url from media/i.test(sql)) {
+        return [{ id: 'media-orphan', storage_path: 'general-media/orphan.webp', bucket: 'general-media', public_url: orphanUrl }];
+      }
+      if (/delete from media/i.test(sql)) {
+        deletedMediaIds.push('media-orphan');
+        return [];
+      }
+      return [];
+    },
+    transaction: async (fn: any) => fn(async () => []),
+  });
+
+  t.after(() => {
+    __setR2ClientForTests(null);
+    __setDbDriverForTests(null);
+  });
+
+  await storageService.deleteImagesByUrls([sharedUrl, orphanUrl]);
+
+  assert.ok(deletedKeys.includes('general-media/orphan.webp'), 'orphan key was deleted');
+  assert.ok(!deletedKeys.includes('general-media/shared.webp'), 'shared key was preserved');
+  assert.deepEqual(deletedMediaIds, ['media-orphan']);
 });

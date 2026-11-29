@@ -34,7 +34,7 @@ export const categoryService = {
     if (updates.name) {
       updates.slug = slugify(updates.name);
     }
-    // Handle image and banner cleanup
+    const urlsToDelete: string[] = [];
     if (updates.image !== undefined || updates.banner !== undefined) {
       try {
         const columns = ['image', 'banner'].filter((c) => c === 'image' ? updates.image !== undefined : updates.banner !== undefined);
@@ -45,18 +45,11 @@ export const categoryService = {
         if (selectCols.length > 0) {
           const existingCategory = await categoriesRepo.getCategoryColumns(id, selectCols);
           if (existingCategory) {
-            const urlsToDelete: string[] = [];
             if (updates.image !== undefined && existingCategory.image && existingCategory.image !== updates.image) {
               urlsToDelete.push(existingCategory.image);
             }
             if (updates.banner !== undefined && existingCategory.banner && existingCategory.banner !== updates.banner) {
               urlsToDelete.push(existingCategory.banner);
-            }
-
-            if (urlsToDelete.length > 0) {
-              storageService.deleteImagesByUrls(urlsToDelete).catch((err: any) => {
-                console.error('Failed to cleanup old category images:', err);
-              });
             }
           }
         }
@@ -73,10 +66,17 @@ export const categoryService = {
       (err as any).status = 404;
       throw err;
     }
+
+    if (urlsToDelete.length > 0) {
+      storageService.deleteImagesByUrls(urlsToDelete).catch((err: any) => {
+        console.error('Failed to cleanup old category images:', err);
+      });
+    }
     return data;
   },
 
   async deleteCategory(id: string) {
+    const urlsToDelete: string[] = [];
     try {
       const selectCols = [
         (await hasColumn('categories', 'image')) ? 'image' : null,
@@ -88,14 +88,8 @@ export const categoryService = {
         const existingCategory = await categoriesRepo.getCategoryColumns(id, selectCols);
 
         if (existingCategory) {
-          const urlsToDelete: string[] = [];
           if (existingCategory.image) urlsToDelete.push(existingCategory.image);
           if (existingCategory.banner) urlsToDelete.push(existingCategory.banner);
-          if (urlsToDelete.length > 0) {
-            storageService.deleteImagesByUrls(urlsToDelete).catch((err: any) => {
-              console.error('Failed to cleanup category images on delete:', err);
-            });
-          }
         }
       }
     } catch (e) {
@@ -103,5 +97,11 @@ export const categoryService = {
     }
 
     await categoriesRepo.deleteCategory(id);
+
+    if (urlsToDelete.length > 0) {
+      storageService.deleteImagesByUrls(urlsToDelete).catch((err: any) => {
+        console.error('Failed to cleanup category images on delete:', err);
+      });
+    }
   }
 };

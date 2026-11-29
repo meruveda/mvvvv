@@ -24,7 +24,7 @@ export const DEFAULT_PAGE_SIZE = 10
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
 /** Upload limits */
-export const MAX_FILE_SIZE_MB = 5
+export const MAX_FILE_SIZE_MB = 4
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 /** Currency */

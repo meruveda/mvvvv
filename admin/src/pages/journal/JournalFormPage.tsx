@@ -67,7 +67,7 @@ export const JournalFormPage: React.FC = () => {
     setIsUploading(true)
     try {
       const uploaded = await mediaService.uploadMedia(file, 'journal')
-      const url = (uploaded as any).url || (uploaded as any).fileUrl || ''
+      const url = (uploaded as any)?.url || (uploaded as any)?.public_url || (uploaded as any)?.fileUrl || ''
       setFeaturedImage(url)
       toast.success('Image uploaded!')
     } catch (err: any) {
@@ -84,6 +84,7 @@ export const JournalFormPage: React.FC = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) handleImageFile(file)
+    e.target.value = ''
   }
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
@@ -245,7 +246,7 @@ export const JournalFormPage: React.FC = () => {
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                     Click or drag & drop to upload
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5">PNG, JPG, WebP — up to 5 MB</p>
+                  <p className="text-xs text-slate-400 mt-0.5">PNG, JPG, WebP — up to 4 MB</p>
                 </div>
               </div>
             )}

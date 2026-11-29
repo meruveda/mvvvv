@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import path from 'path';
 import sharp from 'sharp';
 import * as mediaRepo from '../database/repos/media';
-import { deleteObjects, mediaBucket, publicUrlFor, putObject, r2Configured } from './r2';
+import { deleteObjects, mediaBucket, publicBaseUrl, publicUrlFor, putObject, r2Configured } from './r2';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
@@ -86,6 +86,12 @@ export const storageService = {
 
     if (!r2Configured()) {
       const err = new Error('Media storage is not configured (R2 credentials missing).');
+      (err as any).status = 503;
+      throw err;
+    }
+
+    if (!publicBaseUrl()) {
+      const err = new Error('Media storage public URL is not configured (R2_PUBLIC_BASE_URL missing).');
       (err as any).status = 503;
       throw err;
     }
@@ -180,7 +186,19 @@ export const storageService = {
   async deleteImagesByUrls(urls: string[]): Promise<void> {
     if (!urls || urls.length === 0) return;
 
-    const mediaRecords = await mediaRepo.findMediaByUrls(urls).catch((err) => {
+    const uniqueUrls = Array.from(new Set(urls.filter(Boolean)));
+    if (uniqueUrls.length === 0) return;
+
+    // Never delete an object that is still referenced by another product,
+    // banner, blog post, or category.
+    const stillReferenced = await mediaRepo.findReferencedUrls(uniqueUrls).catch((err) => {
+      console.error('Failed to check referenced media URLs before deletion:', err);
+      return new Set<string>(uniqueUrls);
+    });
+    const unreferencedUrls = uniqueUrls.filter((u) => !stillReferenced.has(u));
+    if (unreferencedUrls.length === 0) return;
+
+    const mediaRecords = await mediaRepo.findMediaByUrls(unreferencedUrls).catch((err) => {
       console.error('Failed to fetch media records for deletion by URLs:', err);
       return [];
     });

@@ -148,19 +148,12 @@ export const productService = {
       delete productData.stock_status; // Don't update stock_status if we didn't touch stock
     }
 
-    // Handle image cleanup
+    let imagesToRemove: string[] = [];
     if (productData.images) {
       const existingProduct = await this.getProductById(id, { isAdmin: true });
       const existingImageUrls = existingProduct.images?.map((img: any) => img.url) || [];
       const newImageUrls = productData.images.map((img: any) => img.url);
-
-      const imagesToRemove = existingImageUrls.filter((url: string) => !newImageUrls.includes(url));
-
-      if (imagesToRemove.length > 0) {
-        storageService.deleteImagesByUrls(imagesToRemove).catch((err: any) => {
-          console.error('Failed to cleanup old product images:', err);
-        });
-      }
+      imagesToRemove = existingImageUrls.filter((url: string) => !newImageUrls.includes(url));
     }
 
     const data = await productsRepo.updateProduct(id, productData);
@@ -169,23 +162,32 @@ export const productService = {
       (err as any).status = 404;
       throw err;
     }
+
+    if (imagesToRemove.length > 0) {
+      storageService.deleteImagesByUrls(imagesToRemove).catch((err: any) => {
+        console.error('Failed to cleanup old product images:', err);
+      });
+    }
     return mapProduct(data, true);
   },
 
   async deleteProduct(id: string) {
-    // Handle image cleanup
+    let imageUrls: string[] = [];
     try {
       const existingProduct = await this.getProductById(id, { isAdmin: true });
       if (existingProduct.images && existingProduct.images.length > 0) {
-        const imageUrls = existingProduct.images.map((img: any) => img.url);
-        storageService.deleteImagesByUrls(imageUrls).catch((err: any) => {
-          console.error('Failed to cleanup product images on delete:', err);
-        });
+        imageUrls = existingProduct.images.map((img: any) => img.url);
       }
     } catch (e) {
       console.error('Error fetching product for image cleanup before delete:', e);
     }
 
     await productsRepo.deleteProduct(id);
+
+    if (imageUrls.length > 0) {
+      storageService.deleteImagesByUrls(imageUrls).catch((err: any) => {
+        console.error('Failed to cleanup product images on delete:', err);
+      });
+    }
   }
 };

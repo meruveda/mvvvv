@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 export const Sidebar: React.FC = () => {
   const { isCollapsed, isOpen, toggleCollapse, closeSidebar } = useSidebar()
   const { admin, logout } = useAuth()
+  const baseUrl = import.meta.env.BASE_URL
 
   return (
     <>
@@ -30,14 +31,14 @@ export const Sidebar: React.FC = () => {
           <Link to="/dashboard" className="flex items-center gap-2 overflow-hidden px-1" onClick={closeSidebar}>
             {isCollapsed ? (
               <img
-                src="/logo_icon_transparent.png"
+                src={`${baseUrl}logo_icon_transparent.png`}
                 alt="MeruVeda"
                 className="h-8 w-8 object-contain flex-shrink-0"
               />
             ) : (
               <div className="flex items-center gap-2">
                 <img
-                  src="/logo_transparent.svg"
+                  src={`${baseUrl}logo_transparent.svg`}
                   alt="MeruVeda"
                   className="h-12 w-auto object-contain flex-shrink-0"
                 />
